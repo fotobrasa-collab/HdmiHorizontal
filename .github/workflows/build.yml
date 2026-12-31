@@ -1,0 +1,46 @@
+name: Build HdmiHorizontal IPA
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Detectar projeto e compilar (sem assinatura)
+        run: |
+          PROJ=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+          SCHEME=$(basename "$PROJ" .xcodeproj)
+          echo "Projeto encontrado: $PROJ"
+          echo "Scheme/App: $SCHEME"
+
+          xcodebuild clean build \
+            -project "$PROJ" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+          echo "APP_NAME=$SCHEME" >> $GITHUB_ENV
+
+      - name: Empacotar em .ipa
+        run: |
+          mkdir -p Payload
+          cp -r "build/Build/Products/Release-iphoneos/${APP_NAME}.app" Payload/
+          zip -r "${APP_NAME}.ipa" Payload
+          rm -rf Payload
+
+      - name: Publicar .ipa nos Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: HdmiHorizontal-ipa
+          path: "*.ipa"
